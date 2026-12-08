@@ -241,6 +241,42 @@ def test_summarization_failure_doesnt_break_chat(client, monkeypatch):
     # Should not crash - test passes if we get here
 
 
+def test_summarization_retries_after_storage_failure(temp_memory_file, monkeypatch):
+    import app as app_module
+
+    user_id = "test_memory_retry"
+    message = {"role": "user", "content": "I am going to the garden tomorrow."}
+    monkeypatch.setattr(app_module, "_unsummarized_buffers", {user_id: [message]})
+    monkeypatch.setattr(app_module, "_user_message_counters", {
+        user_id: conversation_memory.UPDATE_EVERY_N_MESSAGES,
+    })
+    monkeypatch.setattr(app_module.budget, "try_consume_summary", lambda: (True, ""))
+
+    mock_client = MagicMock()
+    summary = "The user plans to go to the garden tomorrow."
+    mock_client.messages.create.return_value.content = [MagicMock(text=summary)]
+    monkeypatch.setattr(app_module, "client", mock_client)
+    real_store = conversation_memory.store_memory
+    with patch("threading.Thread") as thread, patch.object(
+        conversation_memory, "store_memory",
+        return_value=(False, "storage_unavailable"),
+    ) as store:
+        # Run the background job synchronously so the test can inspect both attempts.
+        thread.side_effect = lambda *, target, daemon: MagicMock(start=target)
+
+        app_module._summarize_conversation_async(user_id, "en-US")
+        assert app_module._unsummarized_buffers[user_id] == [message]
+        assert app_module._should_summarize(user_id)
+        assert conversation_memory.get_memory(user_id) is None
+
+        store.side_effect = real_store
+        app_module._summarize_conversation_async(user_id, "en-US")
+        assert store.call_count == 2
+        assert conversation_memory.get_memory(user_id) == summary
+        assert app_module._unsummarized_buffers[user_id] == []
+        assert not app_module._should_summarize(user_id)
+
+
 @patch('conversation_memory.psycopg2')
 def test_database_stale_connection_retry(mock_psycopg2, temp_memory_file, monkeypatch):
     """Test retry logic on stale database connection."""
