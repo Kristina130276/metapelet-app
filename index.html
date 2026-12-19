@@ -381,26 +381,52 @@
             display: block;
         }
 
-        .text-test summary {
-            cursor: pointer;
-            font-size: 0.9rem;
-            color: #888;
-            text-align: center;
-            list-style: none;
-        }
-
         #play-reply-btn:active {
             filter: brightness(0.95);
         }
 
-        .text-test {
+        .personalize-panel {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .personalize-panel > summary {
+            cursor: pointer;
+            list-style: none;
+            padding: 16px 20px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #2d3436;
+            text-align: center;
+            user-select: none;
+        }
+
+        .personalize-panel > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .personalize-panel > summary::after {
+            content: " ▾";
+            color: #888;
+            font-weight: 400;
+        }
+
+        .personalize-panel[open] > summary::after {
+            content: " ▴";
+        }
+
+        .personalize-panel .personalize-body {
+            padding: 0 20px 20px;
+        }
+
+        .text-fallback {
             margin-top: 20px;
             padding-top: 20px;
             border-top: 1px solid #e0e0e0;
             text-align: left;
         }
 
-        .text-test label {
+        .text-fallback label {
             display: block;
             font-size: 0.95rem;
             color: #666;
@@ -429,6 +455,33 @@
             background: #1976d2;
             color: white;
             cursor: pointer;
+        }
+
+        .text-row {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+        }
+
+        .text-row #text-input {
+            min-height: 52px;
+            margin: 0;
+        }
+
+        .text-row #text-send-btn {
+            width: auto;
+            margin-top: 0;
+            flex-shrink: 0;
+            min-width: 120px;
+        }
+
+        @media (max-width: 480px) {
+            .text-row {
+                flex-direction: column;
+            }
+            .text-row #text-send-btn {
+                width: 100%;
+            }
         }
         
         .lang-switcher {
@@ -632,8 +685,8 @@
             <p class="hero-lead">MetaPelet слушает, поддерживает и отвечает спокойным живым голосом на русском, иврите или английском. Для эмоциональной поддержки, не медицинская услуга.</p>
             <ol class="hero-steps">
                 <li>Нажмите «Попробовать бесплатно»</li>
-                <li>Заполните короткую анкету (имя, возраст, язык, интересы)</li>
-                <li>Говорите — MetaPelet ответит тёплым голосом</li>
+                <li>MetaPelet сама поздоровается тёплым голосом</li>
+                <li>Говорите — или напишите, если микрофон недоступен</li>
             </ol>
             <button type="button" class="primary-btn start-btn-lang">Попробовать бесплатно</button>
             <p class="disclaimer-text">Это не медицинская услуга. MetaPelet не даёт медицинских советов.</p>
@@ -645,8 +698,8 @@
             <p class="hero-lead">MetaPelet מקשיב, תומך ועונה בקול חי ורגוע ברוסית, עברית או אנגלית. לתמיכה רגשית, לא שירות רפואי.</p>
             <ol class="hero-steps">
                 <li>לחצו "נסו בחינם"</li>
-                <li>מלאו שאלון קצר (שם, גיל, שפה, תחומי עניין)</li>
-                <li>דברו — MetaPelet יענה בקול חם</li>
+                <li>MetaPelet יברך אתכם בקול חם</li>
+                <li>דברו — או כתבו אם המיקרופון לא זמין</li>
             </ol>
             <button type="button" class="primary-btn start-btn-lang">נסו בחינם</button>
             <p class="disclaimer-text">זה לא שירות רפואי. MetaPelet לא נותן ייעוץ רפואי.</p>
@@ -658,8 +711,8 @@
             <p class="hero-lead">MetaPelet listens, supports, and responds with a calm, natural voice in Russian, Hebrew, or English. For emotional support, not a medical service.</p>
             <ol class="hero-steps">
                 <li>Click "Try for free"</li>
-                <li>Fill out a short questionnaire (name, age, language, interests)</li>
-                <li>Speak — MetaPelet will respond with a warm voice</li>
+                <li>MetaPelet will greet you with a warm voice</li>
+                <li>Speak — or type if the microphone is unavailable</li>
             </ol>
             <button type="button" class="primary-btn start-btn-lang">Try for free</button>
             <p class="disclaimer-text">This is not a medical service. MetaPelet does not provide medical advice.</p>
@@ -679,9 +732,6 @@
                 <a href="mailto:kristina@metapelet.org" class="contact-link">
                     <span>📧 kristina@metapelet.org</span>
                 </a>
-                <a href="https://github.com/Kristina130276/metapelet-app" target="_blank" class="contact-link" rel="noopener">
-                    <span>GitHub</span>
-                </a>
                 <a href="https://youtu.be/s1BDsZ6yT0E" target="_blank" class="contact-link" rel="noopener">
                     <span>📹 Demo Video</span>
                 </a>
@@ -699,58 +749,61 @@
 <section id="app-screen" class="screen-hidden">
 
 <h1 id="greeting">MetaPelet</h1>
-<p class="subtitle">Короткая анкета — и можно начать разговор</p>
+<p class="subtitle" id="app-subtitle">Разговор начинается сразу — настройка по желанию</p>
 
-<div class="card" id="anketa-section">
-    <h2>Анкета</h2>
-    <p class="hint">Все поля нужны, чтобы MetaPelet говорила с вами по-дружески и бережно</p>
+<details class="card personalize-panel" id="anketa-section">
+    <summary id="personalize-summary">Настроить под близкого</summary>
+    <div class="personalize-body">
+        <p class="hint" id="anketa-hint">Необязательно: имя, возраст и интересы помогают говорить бережнее</p>
 
-    <div class="field">
-        <label for="name-input">Имя</label>
-        <input id="name-input" type="text" placeholder="Как вас зовут?" autocomplete="name">
+        <div class="field">
+            <label for="name-input" id="label-name">Имя</label>
+            <input id="name-input" type="text" placeholder="Как вас зовут?" autocomplete="name">
+        </div>
+
+        <div class="field">
+            <label for="age-input" id="label-age">Возраст</label>
+            <input id="age-input" type="number" min="1" max="120" placeholder="Сколько вам лет?">
+        </div>
+
+        <div class="field">
+            <label for="language-input" id="label-language">Язык общения</label>
+            <select id="language-input">
+                <option value="ru-RU">Русский</option>
+                <option value="he-IL">Иврит</option>
+                <option value="en-US">English</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="interests-input" id="label-interests">Интересы — что вам нравится</label>
+            <textarea id="interests-input" placeholder="Например: песни, воспоминания, разговоры о семье"></textarea>
+        </div>
+
+        <div class="field">
+            <label for="avoid-input" id="label-avoid">Чего лучше избегать в разговоре</label>
+            <textarea id="avoid-input" placeholder="Например: медицина, советы, спорные темы"></textarea>
+        </div>
+
+        <button type="button" id="save-anketa-btn">Применить</button>
+        <p id="anketa-status"></p>
     </div>
+</details>
 
-    <div class="field">
-        <label for="age-input">Возраст</label>
-        <input id="age-input" type="number" min="1" max="120" placeholder="Сколько вам лет?">
-    </div>
-
-    <div class="field">
-        <label for="language-input">Язык общения</label>
-        <select id="language-input">
-            <option value="ru-RU">Русский</option>
-            <option value="he-IL">Иврит</option>
-            <option value="en-US">English</option>
-        </select>
-    </div>
-
-    <div class="field">
-        <label for="interests-input">Интересы — что вам нравится</label>
-        <textarea id="interests-input" placeholder="Например: песни, воспоминания, разговоры о семье"></textarea>
-    </div>
-
-    <div class="field">
-        <label for="avoid-input">Чего лучше избегать в разговоре</label>
-        <textarea id="avoid-input" placeholder="Например: медицина, советы, спорные темы"></textarea>
-    </div>
-
-    <button type="button" id="save-anketa-btn">Сохранить анкету</button>
-    <p id="anketa-status"></p>
-</div>
-
-<div class="card locked" id="talk-section">
-    <p class="hint" id="talk-hint">Сохраните анкету, чтобы открыть разговор</p>
-    <button id="btn" type="button" disabled onclick="toggleDialog()">Завершить разговор</button>
+<div class="card" id="talk-section">
+    <p class="hint" id="talk-hint">MetaPelet сама поздоровается и будет слушать вас.</p>
+    <button id="btn" type="button" onclick="toggleDialog()">Завершить разговор</button>
     <button type="button" id="talk-btn" class="primary-btn" hidden>Нажмите и говорите</button>
     <p id="status"></p>
     <div id="reply-text" aria-live="polite"></div>
     <button type="button" id="play-reply-btn">Не слышно? Нажмите, чтобы повторить</button>
-    <details class="text-test" id="text-test-block" hidden>
-        <summary>Написать вместо голоса (для теста)</summary>
-        <label for="text-input">Сообщение</label>
-        <textarea id="text-input" rows="2" placeholder="Например: Привет, как дела?"></textarea>
-        <button type="button" id="text-send-btn">Отправить</button>
-    </details>
+    <div class="text-fallback" id="text-test-block">
+        <label for="text-input" id="label-text-input">Или напишите сообщение</label>
+        <div class="text-row">
+            <textarea id="text-input" rows="2" placeholder="Например: Привет, как дела?"></textarea>
+            <button type="button" id="text-send-btn">Отправить</button>
+        </div>
+    </div>
 </div>
 
 <div class="card screen-hidden" id="feedback-section">
@@ -862,6 +915,9 @@
     // Traffic source tracking
     const TRAFFIC_SOURCE_KEY = 'metapelet_traffic_source';
     const TRAFFIC_VISIT_RECORDED_KEY = 'metapelet_traffic_visit_recorded';
+    const TRAFFIC_CONVERSATION_RECORDED_KEY = 'metapelet_traffic_conversation_recorded';
+    let trafficConversationRecorded = false;
+    let realUserMessageSent = false;
 
     function captureTrafficSource() {
         try {
@@ -908,6 +964,44 @@
             });
         } catch (e) {
             console.warn("traffic visit", e);
+        }
+    }
+
+    async function recordTrafficConversation(source, sessionId) {
+        try {
+            await fetch("/traffic/conversation", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    source: source,
+                    session_id: sessionId
+                })
+            });
+        } catch (e) {
+            console.warn("traffic conversation", e);
+        }
+    }
+
+    function checkAndRecordTrafficConversation() {
+        if (trafficConversationRecorded) return;
+        try {
+            const source = getTrafficSource();
+            if (!source) return;
+
+            const sessionId = getPilotSessionId();
+            if (sessionId.startsWith("ps_TEST_")) return;
+
+            const recorded = localStorage.getItem(TRAFFIC_CONVERSATION_RECORDED_KEY);
+            if (recorded === source) {
+                trafficConversationRecorded = true;
+                return;
+            }
+
+            recordTrafficConversation(source, sessionId);
+            localStorage.setItem(TRAFFIC_CONVERSATION_RECORDED_KEY, source);
+            trafficConversationRecorded = true;
+        } catch (e) {
+            console.warn("traffic conversation error", e);
         }
     }
 
@@ -1029,6 +1123,161 @@
         });
     }
 
+    const DEFAULTS_BY_UI_LANG = {
+        ru: {
+            name: "",
+            age: "",
+            language: "ru-RU",
+            interests: "добрые истории, тёплые воспоминания, разговоры о семье",
+            avoid_topics: "медицина, советы, спорные темы"
+        },
+        he: {
+            name: "",
+            age: "",
+            language: "he-IL",
+            interests: "סיפורים טובים, זיכרונות חמים, שיחות על המשפחה",
+            avoid_topics: "רפואה, עצות, נושאים שנויים במחלוקת"
+        },
+        en: {
+            name: "",
+            age: "",
+            language: "en-US",
+            interests: "kind stories, warm memories, family talk",
+            avoid_topics: "medicine, advice, controversial topics"
+        }
+    };
+
+    const APP_I18N = {
+        ru: {
+            subtitle: "Разговор начинается сразу — настройка по желанию",
+            personalize: "Настроить под близкого",
+            anketaHint: "Необязательно: имя, возраст и интересы помогают говорить бережнее",
+            labelName: "Имя",
+            labelAge: "Возраст",
+            labelLanguage: "Язык общения",
+            labelInterests: "Интересы — что вам нравится",
+            labelAvoid: "Чего лучше избегать в разговоре",
+            namePh: "Как вас зовут?",
+            agePh: "Сколько вам лет?",
+            interestsPh: "Например: песни, воспоминания, разговоры о семье",
+            avoidPh: "Например: медицина, советы, спорные темы",
+            saveBtn: "Применить",
+            savedOk: "Настройки сохранены ✓",
+            talkHint: "MetaPelet сама поздоровается и будет слушать вас.",
+            talkHintIdle: "Нажмите «Попробовать бесплатно», чтобы начать",
+            endTalk: "Завершить разговор",
+            tapTalk: "Нажмите и говорите",
+            textLabel: "Или напишите сообщение",
+            textPh: "Например: Привет, как дела?",
+            textSend: "Отправить",
+            replay: "Не слышно? Нажмите, чтобы повторить",
+            micDenied: "Микрофон недоступен — напишите сообщение ниже.",
+            writeBelow: "Этот браузер не умеет слушать. Напишите сообщение ниже.",
+            serverError: "Что-то пошло не так. Попробуйте ещё раз.",
+            greeting: "Здороваюсь...",
+            thinking: "Думаю..."
+        },
+        he: {
+            subtitle: "השיחה מתחילה מיד — ההתאמה אישית היא רשות",
+            personalize: "התאמה לאדם קרוב",
+            anketaHint: "לא חובה: שם, גיל ותחומי עניין עוזרים לדבר בעדינות",
+            labelName: "שם",
+            labelAge: "גיל",
+            labelLanguage: "שפת השיחה",
+            labelInterests: "תחומי עניין — מה אהוב",
+            labelAvoid: "נושאים שעדיף להימנע מהם",
+            namePh: "איך קוראים לך?",
+            agePh: "בן/בת כמה?",
+            interestsPh: "לדוגמה: שירים, זיכרונות, שיחות על המשפחה",
+            avoidPh: "לדוגמה: רפואה, עצות, נושאים שנויים במחלוקת",
+            saveBtn: "החל",
+            savedOk: "ההגדרות נשמרו ✓",
+            talkHint: "MetaPelet תברך ותקשיב לכם.",
+            talkHintIdle: "לחצו \"נסו בחינם\" כדי להתחיל",
+            endTalk: "סיים שיחה",
+            tapTalk: "לחצו ודברו",
+            textLabel: "או כתבו הודעה",
+            textPh: "לדוגמה: שלום, מה שלומך?",
+            textSend: "שלח",
+            replay: "לא שומעים? לחצו לחזרה",
+            micDenied: "המיקרופון לא זמין — כתבו הודעה למטה.",
+            writeBelow: "הדפדפן לא תומך בהאזנה. כתבו הודעה למטה.",
+            serverError: "משהו השתבש. נסו שוב.",
+            greeting: "...מברך",
+            thinking: "...חושב"
+        },
+        en: {
+            subtitle: "Conversation starts right away — personalization is optional",
+            personalize: "Personalize for a loved one",
+            anketaHint: "Optional: name, age, and interests help MetaPelet speak more gently",
+            labelName: "Name",
+            labelAge: "Age",
+            labelLanguage: "Conversation language",
+            labelInterests: "Interests — what they enjoy",
+            labelAvoid: "Topics to avoid",
+            namePh: "What is your name?",
+            agePh: "How old are you?",
+            interestsPh: "For example: songs, memories, family talk",
+            avoidPh: "For example: medicine, advice, controversial topics",
+            saveBtn: "Apply",
+            savedOk: "Settings saved ✓",
+            talkHint: "MetaPelet will greet you and listen.",
+            talkHintIdle: "Click “Try for free” to start",
+            endTalk: "End conversation",
+            tapTalk: "Tap and speak",
+            textLabel: "Or type a message",
+            textPh: "For example: Hi, how are you?",
+            textSend: "Send",
+            replay: "Can't hear? Tap to repeat",
+            micDenied: "Microphone unavailable — type a message below.",
+            writeBelow: "This browser can't listen. Type a message below.",
+            serverError: "Something went wrong. Please try again.",
+            greeting: "Greeting...",
+            thinking: "Thinking..."
+        }
+    };
+
+    function currentUiLang() {
+        return localStorage.getItem("metapelet_ui_lang") || "ru";
+    }
+
+    function tApp(key) {
+        const lang = currentUiLang();
+        return (APP_I18N[lang] || APP_I18N.ru)[key] || APP_I18N.ru[key] || "";
+    }
+
+    function applyAppScreenI18n() {
+        const setText = function(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        };
+        const setPh = function(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.placeholder = value;
+        };
+        setText("app-subtitle", tApp("subtitle"));
+        setText("personalize-summary", tApp("personalize"));
+        setText("anketa-hint", tApp("anketaHint"));
+        setText("label-name", tApp("labelName"));
+        setText("label-age", tApp("labelAge"));
+        setText("label-language", tApp("labelLanguage"));
+        setText("label-interests", tApp("labelInterests"));
+        setText("label-avoid", tApp("labelAvoid"));
+        setText("save-anketa-btn", tApp("saveBtn"));
+        setText("talk-hint", dialogActive ? tApp("talkHint") : tApp("talkHint"));
+        setText("label-text-input", tApp("textLabel"));
+        setText("text-send-btn", tApp("textSend"));
+        setText("play-reply-btn", tApp("replay"));
+        setText("talk-btn", tApp("tapTalk"));
+        setPh("name-input", tApp("namePh"));
+        setPh("age-input", tApp("agePh"));
+        setPh("interests-input", tApp("interestsPh"));
+        setPh("avoid-input", tApp("avoidPh"));
+        setPh("text-input", tApp("textPh"));
+        const endBtn = document.getElementById("btn");
+        if (endBtn) endBtn.textContent = tApp("endTalk");
+    }
+
     let anketa = {
         name: "",
         age: "",
@@ -1054,6 +1303,7 @@
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let tapToTalk = IS_IOS;
     let autoListenFailures = 0;
+    let micPermissionDenied = false;
 
     function showTalkButton(show) {
         const b = document.getElementById("talk-btn");
@@ -1061,8 +1311,22 @@
     }
 
     function enableTapToTalk(reason) {
+        if (micPermissionDenied) return;
         tapToTalk = true;
         console.warn("Tap-to-talk mode:", reason);
+    }
+
+    function markMicDenied() {
+        micPermissionDenied = true;
+        tapToTalk = false;
+        stopListening();
+        showTalkButton(false);
+        setStatus(tApp("micDenied"));
+        const textInput = document.getElementById("text-input");
+        if (textInput) {
+            textInput.focus();
+            textInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
     }
 
     function onTalkButton() {
@@ -1106,7 +1370,7 @@
     }
 
     function shouldListen() {
-        return dialogActive && !isSpeaking && !awaitingReply;
+        return dialogActive && !isSpeaking && !awaitingReply && !micPermissionDenied;
     }
 
     function scheduleListen(delayMs) {
@@ -1224,36 +1488,57 @@
         }
     }
 
-    function isAnketaValid() {
-        return (
-            anketa.name &&
-            anketa.age &&
-            anketa.language &&
-            anketa.interests &&
-            anketa.avoid_topics
-        );
+    function getUiDefaults() {
+        return DEFAULTS_BY_UI_LANG[currentUiLang()] || DEFAULTS_BY_UI_LANG.ru;
+    }
+
+    function applySensibleDefaults() {
+        const defaults = getUiDefaults();
+        const priorDefaults = Object.values(DEFAULTS_BY_UI_LANG);
+        const prevLanguage = anketa.language;
+        // Always match conversation language to the landing UI language on CTA start
+        anketa.language = defaults.language;
+        // If language changed or fields still hold stock defaults, keep the form empty/optional
+        if (prevLanguage && prevLanguage !== anketa.language) {
+            if (priorDefaults.some(function(d) { return d.interests === anketa.interests; })) {
+                anketa.interests = "";
+            }
+            if (priorDefaults.some(function(d) { return d.avoid_topics === anketa.avoid_topics; })) {
+                anketa.avoid_topics = "";
+            }
+        }
+        document.getElementById("language-input").value = anketa.language;
+    }
+
+    function chatProfileFields() {
+        const defaults = getUiDefaults();
+        return {
+            name: anketa.name || "",
+            age: anketa.age || "",
+            language: anketa.language || defaults.language,
+            interests: anketa.interests || defaults.interests,
+            avoid_topics: anketa.avoid_topics || defaults.avoid_topics
+        };
     }
 
     function enterApp() {
         document.getElementById("landing-screen").classList.add("screen-hidden");
         document.getElementById("app-screen").classList.remove("screen-hidden");
         unlockAudioForMobile();
+        micPermissionDenied = false;
+        realUserMessageSent = false;
+        applyAppScreenI18n();
+        applySensibleDefaults();
+        fillFormFromAnketa();
+        anketa.complete = true;
+        localStorage.setItem("metapelet_anketa", JSON.stringify(anketa));
+        document.getElementById("anketa-status").textContent = "";
         pilotEventOnce("anketa_started");
-        setTalkEnabled(anketa.complete && isAnketaValid());
-
-        if (anketa.complete && isAnketaValid()) {
-            document.getElementById("anketa-status").textContent = "Анкета сохранена ✓";
-            setTimeout(function() {
-                if (!dialogActive) startDialog(true);
-            }, 500);
-            return;
-        }
-
-        const nameInput = document.getElementById("name-input");
-        if (nameInput) {
-            nameInput.focus();
-            nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
+        setTalkEnabled(true);
+        updateGreeting();
+        setTimeout(function() {
+            if (!dialogActive) startDialog(true);
+        }, 400);
     }
 
     function updateGreeting() {
@@ -1267,31 +1552,26 @@
         const hint = document.getElementById("talk-hint");
         btn.disabled = !enabled;
         section.classList.toggle("locked", !enabled);
-        hint.textContent = enabled
-            ? "MetaPelet сама поздоровается и будет слушать вас."
-            : "Сохраните анкету, чтобы начать разговор";
+        hint.textContent = enabled ? tApp("talkHint") : tApp("talkHintIdle");
     }
 
     function saveAnketa() {
         readFormIntoAnketa();
-        if (!isAnketaValid()) {
-            document.getElementById("anketa-status").textContent =
-                "Пожалуйста, заполните все поля анкеты.";
-            setTalkEnabled(false);
-            anketa.complete = false;
-            return;
+        if (!anketa.language) {
+            anketa.language = (DEFAULTS_BY_UI_LANG[currentUiLang()] || DEFAULTS_BY_UI_LANG.ru).language;
         }
         anketa.complete = true;
         localStorage.setItem("metapelet_anketa", JSON.stringify(anketa));
         pilotEventOnce("anketa_saved", { language: anketa.language || "ru-RU" });
-        document.getElementById("anketa-status").textContent =
-            "Анкета сохранена ✓";
+        document.getElementById("anketa-status").textContent = tApp("savedOk");
         updateGreeting();
         setTalkEnabled(true);
         unlockAudioForMobile();
-        setTimeout(function() {
-            if (!dialogActive) startDialog(true);
-        }, 500);
+        if (!dialogActive) {
+            setTimeout(function() {
+                if (!dialogActive) startDialog(true);
+            }, 400);
+        }
     }
 
     function speechLangForAnketa() {
@@ -1449,23 +1729,22 @@
     function setBtn(active) {
         const btn = document.getElementById("btn");
         btn.style.display = active ? "inline-block" : "none";
+        btn.textContent = tApp("endTalk");
         if (active) {
-            btn.textContent = "Завершить разговор";
             btn.classList.add("active");
         } else {
-            btn.textContent = "Завершить разговор";
             btn.classList.remove("active");
         }
     }
 
     function toggleDialog() {
-        if (!anketa.complete) {
-            setStatus("Сначала сохраните анкету.");
-            return;
-        }
         if (dialogActive) {
             stopDialog();
         } else {
+            if (!anketa.complete) {
+                applySensibleDefaults();
+                anketa.complete = true;
+            }
             startDialog(true);
         }
     }
@@ -1507,10 +1786,14 @@
         if (recognition) return;
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (micPermissionDenied) {
+            setStatus(tApp("micDenied"));
+            return;
+        }
+
         if (!SpeechRecognition) {
-            showTalkButton(false);
-            document.getElementById("text-test-block").hidden = false;
-            setStatus("Этот браузер не умеет слушать. Напишите сообщение ниже.");
+            markMicDenied();
+            setStatus(tApp("writeBelow"));
             return;
         }
 
@@ -1556,10 +1839,9 @@
             } else if (event.error === "aborted") {
                 if (shouldListen()) scheduleListen(700);
             } else if (event.error === "not-allowed") {
-                stopDialog(IS_IOS
-                    ? "Разрешите микрофон: Настройки iPhone → Chrome → Микрофон, затем обновите страницу."
-                    : "Разрешите доступ к микрофону в настройках браузера.");
+                markMicDenied();
             } else if (event.error === "service-not-allowed" || event.error === "audio-capture") {
+                if (micPermissionDenied) return;
                 enableTapToTalk(event.error);
                 if (IS_IOS && event.error === "service-not-allowed") {
                     setStatus("Включите диктовку: Настройки → Основные → Клавиатура → Диктовка. Затем нажмите кнопку.");
@@ -1599,17 +1881,18 @@
         awaitingReply = true;
         showTalkButton(false);
         stopListening();
-        setStatus(isGreeting ? "Здороваюсь..." : "Думаю...");
+        setStatus(isGreeting ? tApp("greeting") : tApp("thinking"));
         hideReplayButton();
 
+        const profileFields = chatProfileFields();
         const payload = {
             message: text,
             user_id: USER_ID,
-            name: anketa.name,
-            age: anketa.age,
-            language: anketa.language,
-            interests: anketa.interests,
-            avoid_topics: anketa.avoid_topics
+            name: profileFields.name,
+            age: profileFields.age,
+            language: profileFields.language,
+            interests: profileFields.interests,
+            avoid_topics: profileFields.avoid_topics
         };
         if (anketa.profile_id) {
             payload.profile_id = anketa.profile_id;
@@ -1622,17 +1905,29 @@
                 body: JSON.stringify(payload)
             });
 
+            const data = await response.json().catch(function() { return {}; });
+
             if (response.status === 429) {
-                const lim = await response.json().catch(function() { return {}; });
                 awaitingReply = false;
-                showReply(lim.reply || "На сегодня лимит бесплатного тестирования исчерпан. Возвращайтесь завтра.");
-                stopDialog(lim.reply || "На сегодня лимит бесплатного тестирования исчерпан. Возвращайтесь завтра.");
+                showReply(data.reply || "На сегодня лимит бесплатного тестирования исчерпан. Возвращайтесь завтра.");
+                stopDialog(data.reply || "На сегодня лимит бесплатного тестирования исчерпан. Возвращайтесь завтра.");
                 return;
             }
-            if (!response.ok) throw new Error("Сервер не ответил");
+            if (!response.ok) {
+                awaitingReply = false;
+                const fallback = tApp("serverError");
+                showReply(fallback);
+                setStatus(fallback);
+                // Probe mic once so visitors without mic get the text-input hint
+                if (shouldListen()) scheduleListen(400);
+                return;
+            }
 
-            const data = await response.json();
             pilotEventOnce("conversation");
+            if (!isGreeting && !realUserMessageSent) {
+                realUserMessageSent = true;
+                checkAndRecordTrafficConversation();
+            }
             showFeedbackIfNeeded();
             showReply(data.reply);
             setStatus("Говорю...");
@@ -1641,17 +1936,18 @@
             });
         } catch (err) {
             console.error("Ошибка /chat:", err);
-            setStatus("Что-то пошло не так...");
-            speakReply("Что-то пошло не так. Попробуй ещё раз.", function() {
-                endSpeech(true);
-            });
+            awaitingReply = false;
+            const fallback = tApp("serverError");
+            showReply(fallback);
+            setStatus(fallback);
+            if (shouldListen()) scheduleListen(400);
         }
     }
 
     function sendTextMessage() {
         if (!anketa.complete) {
-            setStatus("Сначала сохраните анкету.");
-            return;
+            applySensibleDefaults();
+            anketa.complete = true;
         }
         const input = document.getElementById("text-input");
         const text = input.value.trim();
@@ -1790,6 +2086,7 @@
         
         // Save preference
         localStorage.setItem('metapelet_ui_lang', lang);
+        applyAppScreenI18n();
     }
     
     langBtns.forEach(btn => {
@@ -1818,14 +2115,11 @@
         }
     });
 
-    if (URL_DEBUG) {
-        document.getElementById("text-test-block").hidden = false;
-    }
-
     loadAnketaFromStorage();
     applyPresetIfNeeded();
     fillFormFromAnketa();
-    setTalkEnabled(false);
+    setTalkEnabled(true);
+    applyAppScreenI18n();
     capturePilotUtm();
     captureTrafficSource();
     pilotEventOnce("site_visit");
@@ -1839,7 +2133,7 @@
     if (URL_START || URL_PROFILE_ID) {
         enterApp();
     } else if (anketa.complete) {
-        document.getElementById("anketa-status").textContent = "Анкета сохранена ✓";
+        document.getElementById("anketa-status").textContent = tApp("savedOk");
     }
 </script>
 
