@@ -227,6 +227,59 @@
         }
         
         .hidden { display: none !important; }
+
+        .text-fallback {
+            margin-top: 20px;
+            width: 100%;
+            text-align: left;
+        }
+
+        .text-fallback label {
+            display: block;
+            font-size: 1.2rem;
+            color: #555;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .text-row {
+            display: flex;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        #text-input {
+            flex: 1;
+            font-size: 1.4rem;
+            padding: 18px 16px;
+            border: 3px solid #ddd;
+            border-radius: 16px;
+            font-family: inherit;
+            min-height: 64px;
+            resize: vertical;
+        }
+
+        #text-send-btn {
+            flex-shrink: 0;
+            min-width: 140px;
+            font-size: 1.4rem;
+            font-weight: 600;
+            padding: 18px 20px;
+            border-radius: 16px;
+            border: 3px solid #1976d2;
+            background: #2196f3;
+            color: white;
+            cursor: pointer;
+        }
+
+        @media (max-width: 500px) {
+            .text-row {
+                flex-direction: column;
+            }
+            #text-send-btn {
+                width: 100%;
+            }
+        }
         
         .settings-modal {
             position: fixed;
@@ -310,6 +363,14 @@
         <div class="reply-box" id="reply-box"></div>
         
         <button type="button" class="btn-replay" id="replay-btn"></button>
+
+        <div class="text-fallback" id="text-fallback">
+            <label for="text-input" id="text-label"></label>
+            <div class="text-row">
+                <textarea id="text-input" rows="2"></textarea>
+                <button type="button" id="text-send-btn"></button>
+            </div>
+        </div>
         
         <div class="feedback-box" id="feedback-box">
             <div class="feedback-question" id="feedback-question"></div>
@@ -354,6 +415,7 @@
         let feedbackShown = false;
         let trafficConversationRecorded = false;
         let realUserMessageSent = false;
+        let micPermissionDenied = false;
         
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
                       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -382,7 +444,11 @@
                 forgetMemory: 'Стереть память',
                 forgetConfirm: 'Удалить все воспоминания о прошлых разговорах?',
                 memoryDeleted: 'Память удалена',
-                closeSettings: 'Закрыть'
+                closeSettings: 'Закрыть',
+                textLabel: 'Или напишите сообщение',
+                textPh: 'Например: Привет, как дела?',
+                textSend: 'Отправить',
+                micDeniedWrite: 'Микрофон недоступен — напишите сообщение ниже.'
             },
             'he-IL': {
                 noSetup: 'ההגדרה לא הושלמה',
@@ -407,7 +473,11 @@
                 forgetMemory: 'מחק זיכרון',
                 forgetConfirm: '?למחוק את כל הזיכרונות משיחות קודמות',
                 memoryDeleted: 'הזיכרון נמחק',
-                closeSettings: 'סגור'
+                closeSettings: 'סגור',
+                textLabel: 'או כתבו הודעה',
+                textPh: 'לדוגמה: שלום, מה שלומך?',
+                textSend: 'שלח',
+                micDeniedWrite: 'המיקרופון לא זמין — כתבו הודעה למטה.'
             },
             'en-US': {
                 noSetup: 'Setup not complete',
@@ -432,7 +502,11 @@
                 forgetMemory: 'Forget Memory',
                 forgetConfirm: 'Delete all memories from past conversations?',
                 memoryDeleted: 'Memory deleted',
-                closeSettings: 'Close'
+                closeSettings: 'Close',
+                textLabel: 'Or type a message',
+                textPh: 'For example: Hi, how are you?',
+                textSend: 'Send',
+                micDeniedWrite: 'Microphone unavailable — type a message below.'
             }
         };
         
@@ -822,12 +896,38 @@
             }
         }
         
+        function applyTextFallbackI18n() {
+            const label = document.getElementById('text-label');
+            const input = document.getElementById('text-input');
+            const sendBtn = document.getElementById('text-send-btn');
+            if (label) label.textContent = t('textLabel');
+            if (input) input.placeholder = t('textPh');
+            if (sendBtn) sendBtn.textContent = t('textSend');
+        }
+
+        function sendTextMessage() {
+            const input = document.getElementById('text-input');
+            const text = (input.value || '').trim();
+            if (!text) return;
+            input.value = '';
+            hideError();
+            if (!dialogActive) {
+                dialogActive = true;
+                updateTalkButton();
+                unlockAudio();
+            }
+            sendMessage(text, false);
+        }
+
         function startListening() {
-            if (isSpeaking || awaitingReply) return;
+            if (isSpeaking || awaitingReply || micPermissionDenied) return;
             
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
-                showError(t('micError') + '. ' + t('micErrorDetail'));
+                micPermissionDenied = true;
+                setStatus(t('micDeniedWrite'));
+                const textInput = document.getElementById('text-input');
+                if (textInput) textInput.focus();
                 return;
             }
             
@@ -856,6 +956,7 @@
             
             rec.onend = () => {
                 if (recognition === rec) recognition = null;
+                if (micPermissionDenied) return;
                 if (!rec._gotResult && !awaitingReply && dialogActive) {
                     setTimeout(startListening, 500);
                 }
@@ -864,10 +965,16 @@
             rec.onerror = (event) => {
                 if (recognition === rec) recognition = null;
                 if (event.error === 'not-allowed') {
-                    showError(t('micErrorDetail'));
-                    stopDialog();
+                    micPermissionDenied = true;
+                    stopListening();
+                    setStatus(t('micDeniedWrite'));
+                    const textInput = document.getElementById('text-input');
+                    if (textInput) {
+                        textInput.focus();
+                        textInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
                 } else if (event.error === 'no-speech') {
-                    if (dialogActive && !awaitingReply) {
+                    if (dialogActive && !awaitingReply && !micPermissionDenied) {
                         setTimeout(startListening, 1000);
                     }
                 } else {
@@ -943,6 +1050,7 @@
         
         function startDialog() {
             dialogActive = true;
+            micPermissionDenied = false;
             updateTalkButton();
             unlockAudio();
             hideError();
@@ -983,6 +1091,13 @@
                 startListening();
             } else {
                 startDialog();
+            }
+        });
+        document.getElementById('text-send-btn').addEventListener('click', sendTextMessage);
+        document.getElementById('text-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendTextMessage();
             }
         });
         document.getElementById('feedback-yes').addEventListener('click', () => submitFeedback(true));
@@ -1057,11 +1172,14 @@
                 window.location.href = '/setup';
             });
             document.getElementById('talk-btn').classList.add('hidden');
+            const textFallback = document.getElementById('text-fallback');
+            if (textFallback) textFallback.classList.add('hidden');
         } else {
             userId = getUserId();
             setLanguage(profile.language);
             document.getElementById('greeting').textContent = t('greeting', profile.name);
             updateTalkButton();
+            applyTextFallbackI18n();
             
             // Auto-start conversation after a brief delay
             setTimeout(() => {
