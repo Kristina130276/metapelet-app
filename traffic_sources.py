@@ -126,6 +126,49 @@ def _reset_connection():
         _db_connection = None
 
 
+def _execute_with_retry(operation_name: str, db_operation):
+    """Execute a database operation with automatic reconnect on stale connection.
+
+    Matches the pattern used by pilot_tracking, tts_budget, and conversation_memory
+    so idle/SSL-closed Postgres connections recover before falling back to file.
+    """
+    if not USE_DATABASE:
+        return False, "no_database"
+
+    conn = _get_db_connection()
+    if conn is None:
+        logger.warning(f"{operation_name}: Database not available, will use file fallback")
+        return False, "database_error"
+
+    try:
+        return db_operation(conn)
+    except Exception as e:
+        error_str = str(e).lower()
+        is_stale = any(keyword in error_str for keyword in [
+            'closed', 'terminated', 'broken', 'lost', 'reset', 'timeout',
+            'server closed', 'connection already closed', 'no connection'
+        ])
+
+        if not is_stale:
+            logger.error(f"{operation_name}: Database error (no retry): {type(e).__name__}")
+            return False, "database_error"
+
+        logger.warning(f"{operation_name}: Stale connection detected, reconnecting...")
+        _reset_connection()
+
+        conn = _get_db_connection()
+        if conn is None:
+            logger.error(f"{operation_name}: Reconnection failed")
+            return False, "database_error"
+
+        try:
+            logger.info(f"{operation_name}: Retrying after reconnect")
+            return db_operation(conn)
+        except Exception as retry_e:
+            logger.error(f"{operation_name}: Retry failed: {type(retry_e).__name__}")
+            return False, "database_error"
+
+
 def init_database():
     """Initialize traffic sources table if DATABASE_URL is set."""
     if not USE_DATABASE:
@@ -241,8 +284,7 @@ def record_visit(source: str, session_id: str = "") -> tuple[bool, str]:
     today = _today_date()
     
     if USE_DATABASE:
-        conn = _get_db_connection()
-        if conn:
+        def db_upsert(conn):
             try:
                 with conn.cursor() as cur:
                     cur.execute("""
@@ -256,7 +298,12 @@ def record_visit(source: str, session_id: str = "") -> tuple[bool, str]:
                 return True, ""
             except Exception as e:
                 logger.error(f"Failed to record visit in database: {type(e).__name__}")
-                # Fall through to file fallback
+                raise
+
+        success, error = _execute_with_retry("record_visit", db_upsert)
+        if success:
+            return True, ""
+        # Fall through to file fallback
     
     # File fallback
     data = _read_traffic_file()
@@ -289,8 +336,7 @@ def record_conversation_started(source: str, session_id: str = "") -> tuple[bool
     today = _today_date()
     
     if USE_DATABASE:
-        conn = _get_db_connection()
-        if conn:
+        def db_upsert(conn):
             try:
                 with conn.cursor() as cur:
                     cur.execute("""
@@ -304,7 +350,12 @@ def record_conversation_started(source: str, session_id: str = "") -> tuple[bool
                 return True, ""
             except Exception as e:
                 logger.error(f"Failed to record conversation in database: {type(e).__name__}")
-                # Fall through to file fallback
+                raise
+
+        success, error = _execute_with_retry("record_conversation_started", db_upsert)
+        if success:
+            return True, ""
+        # Fall through to file fallback
     
     # File fallback
     data = _read_traffic_file()
@@ -326,8 +377,7 @@ def get_all_traffic_for_export() -> list[dict]:
     Sorted by date DESC, source ASC
     """
     if USE_DATABASE:
-        conn = _get_db_connection()
-        if conn:
+        def db_read(conn):
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                     cur.execute("""
@@ -336,7 +386,7 @@ def get_all_traffic_for_export() -> list[dict]:
                         ORDER BY date DESC, source ASC
                     """)
                     rows = cur.fetchall()
-                    return [
+                    return True, [
                         {
                             "date": row["date"].isoformat() if row["date"] else "",
                             "source": row["source"],
@@ -347,7 +397,12 @@ def get_all_traffic_for_export() -> list[dict]:
                     ]
             except Exception as e:
                 logger.error(f"Failed to read traffic from database: {type(e).__name__}")
-                # Fall through to file fallback
+                raise
+
+        success, result = _execute_with_retry("get_all_traffic_for_export", db_read)
+        if success:
+            return result
+        # Fall through to file fallback
     
     # File fallback
     data = _read_traffic_file()
