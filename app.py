@@ -401,7 +401,10 @@ def _summarize_conversation_async(user_id: str, language: str):
                     
                     # Store updated summary
                     if new_summary:
-                        conversation_memory.store_memory(user_id, new_summary)
+                        stored, _ = conversation_memory.store_memory(user_id, new_summary)
+                        if not stored:
+                            logging.warning("Memory storage failed; keeping messages for retry")
+                            return
                         _clear_summarization_state(user_id)
                         # Log only success, never content
                         logging.info(f"Memory updated for user (len={len(new_summary)})")
